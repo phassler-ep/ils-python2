@@ -5,4 +5,4 @@ Created on Jun 18, 2018
 '''
 
 def version():
-    return "3.10r0", "December 13, 2023"
+    return "3.11r0", "January 24, 2024"

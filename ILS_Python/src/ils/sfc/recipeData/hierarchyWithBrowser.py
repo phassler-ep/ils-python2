@@ -53,6 +53,8 @@ def internalFrameOpened(rootContainer, db):
         If I don't do it in its own thread then something else competes with it and undos it.
         '''
         log.tracef("In %s.setTableRow(), row: %s, chart: %s, step: %s", __name__, str(selectedChartRow), str(selectedChartPath), str(selectedStep))
+        if selectedChartRow == None:
+            return
         table.selectedRow = selectedChartRow
         tree.selectedPath = selectedChartPath
     
