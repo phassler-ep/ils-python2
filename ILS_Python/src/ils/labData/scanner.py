@@ -272,6 +272,11 @@ def checkForDerivedValueTriggers(database, triggerCache, derivedCalculationCache
 def checkDerivedCalculations(projectName, derivedCalculationCache, database, tagProvider, writeTags, writeTagValues, simulateHDA):
     derivedLog.tracef("Checking the derived calculations...")
     
+    '''
+    By definition, derived lab data is calculated from an equation and cannot be a string value
+    '''
+    stringValue = False
+    
     def writeToPHD(resultServerName, resultItemId, newVal, sampleTime, simulateHDA):
         try:
             if simulateHDA:
@@ -377,7 +382,7 @@ def checkDerivedCalculations(projectName, derivedCalculationCache, database, tag
             if string.upper(status) == "SUCCESS":
                 newVal=returnDictionary.get("value", None)
                 # Use the sample time of the triggerValue and store the value in the database and in the UDT tags
-                storeValue(valueId, valueName, newVal, str(sampleTime), unitName, derivedLog, tagProvider, database)
+                storeValue(valueId, valueName, newVal, str(sampleTime), unitName, stringValue, derivedLog, tagProvider, database)
             
                 # This updates the Lab Data UDT tags - derived values do not get validated, so set valid = true; this makes the console argument irrelevant
                 valid = True
@@ -692,7 +697,7 @@ def handleNewLabValue(lastValueCache, post, unitName, valueId, valueName, string
                 from ils.labData.limitWarning import notifyCustomValidationViolation
                 foundConsole=notifyCustomValidationViolation(post, unitName, valueName, valueId, rawValue, sampleTime, tagProvider, database)
                 # If the value is bad and we re supposed to notify the console but there isn't one, then store the value even if it is bad.
-                storeValue(valueId, valueName, rawValue, sampleTime, unitName, log, tagProvider, database)
+                storeValue(valueId, valueName, rawValue, sampleTime, unitName, stringValue, log, tagProvider, database)
             else:
                 foundConsole = False
 
@@ -863,13 +868,17 @@ def storeSelector(tagRoot, database):
     selectorLog.trace("   ...handling %s at %s" % (str(value), str(sampleTime)))
     
     # Fetch the value id using the name
-    SQL = "select ValueId from LtValue where ValueName = '%s'" % (valueName)
-    valueId=system.db.runScalarQuery(SQL, database)
-    if valueId == None:
+    SQL = "select ValueId, StringValue from LtValue where ValueName = '%s'" % (valueName)
+    pds=system.db.runQuery(SQL, database)
+    if len(pds == 0):
         selectorLog.error("Error storing lab value for selector <%s> due to unable to find name in LtValue" % (valueName))
         return
+    
+    record = pds[0]
+    valueId = record[""]
+    stringValue = record["StringValue"]
      
-    storeValue(valueId, valueName, value, sampleTime, unitName, selectorLog, tagProvider, database)
+    storeValue(valueId, valueName, value, sampleTime, unitName, stringValue, selectorLog, tagProvider, database)
 
     
 def updateCache(lastValueCache, valueId, valueName, rawValue, sampleTime):

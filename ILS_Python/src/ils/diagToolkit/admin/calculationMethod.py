@@ -66,17 +66,21 @@ def test(selectedRow, table, resultsTextArea):
         table.data = ds
         return
     
-    print "Testing ", calculationMethod
+    log.infof("Testing <%s>", calculationMethod)
 
     # The method contains a full python path, including the method name
     try:
         separator=string.rfind(calculationMethod, ".")
         packagemodule=calculationMethod[0:separator]
+        print "PackageModule: ", packagemodule
         separator=string.rfind(packagemodule, ".")
         package = packagemodule[0:separator]
+        print "Package: ", package
         module  = packagemodule[separator+1:]
-        log.trace("   ...using External Python, the package is: <%s>.<%s>" % (package, module))
+        print "Module: ", module
+        log.infof("   ...using External Python, importing package <%s>", package)
         exec("import %s" % (package))
+        log.infof("   ...importing module <%s> from package <%s>...", module, package)
         exec("from %s import %s" % (package, module))
     except:
         errorType,value,trace = sys.exc_info()
@@ -86,17 +90,17 @@ def test(selectedRow, table, resultsTextArea):
         table.data = ds
         return [], errorTxt, "ERROR"
     else:
-        log.tracef("...import of external reference was successful...")
+        log.infof("...import of external reference was successful...")
             
     try:
         if calculationMethod in ["", None]:
-            log.tracef("Implementing a static text recommendation because there is not a calculation method.")
+            log.infof("Implementing a static text recommendation because there is not a calculation method.")
             calculationSuccess = True
             explanation = ""
             rawRecommendationList = []
         else:
             calculationSuccess, explanation, rawRecommendationList = eval(calculationMethod)(applicationName, finalDiagnosisName, finalDiagnosisId, provider, db)
-            log.tracef("...back from the calculation method!")
+            log.infof("...back from the calculation method!")
     except:
         errorType,value,trace = sys.exc_info()
         errorTxt = traceback.format_exception(errorType, value, trace, 500)

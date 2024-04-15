@@ -226,8 +226,13 @@ def acceptValueWithUIR(event, timeout=False):
 def accept(valueId, unitName, valueName, rawValue, sampleTime, status, tagProvider, database):
     log.trace("Accepting a value which failed validity checks - valueId: %i, valueName: %s, rawValue: %s, SampleTime: %s, database: %s, provider: %s" % (valueId, valueName, str(rawValue), sampleTime, database, tagProvider))
     
+    '''
+    By definition, if a lab value has validity checks, then it must be numeric.
+    '''
+    stringValue = False
+    
     from ils.labData.scanner import storeValue
-    storeValue(valueId, valueName, rawValue, sampleTime, unitName, log, tagProvider, database)
+    storeValue(valueId, valueName, rawValue, sampleTime, unitName, stringValue, log, tagProvider, database)
         
     # Update the Lab Data UDT tags 
     tagName="[%s]LabData/%s/%s" % (tagProvider, unitName, valueName)

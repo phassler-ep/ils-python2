@@ -285,6 +285,38 @@ def cancelChart(chartProperties):
     system.sfc.cancelChart(topChartRunId)
     raise SystemExit
 
+def cancelChartFromAbortHandler(chartProperties):
+    '''
+    Cancel the entire chart hierarchy from an Abort handler
+    '''
+    
+    print "Chart Properties: ", chartProperties
+    
+    chartPath = chartProperties.get("chartPath", None)
+    topChartRunId = getTopChartRunId(chartProperties)
+
+    def cancelWork(topChartRunId=topChartRunId, chartPath=chartPath):
+        log.infof("In cancelWork(), an asynchronous thread...")
+        
+        i = 0
+        running = chartIsRunning(chartPath)
+        while running:
+            log.infof("...sleeping in %s...", __name__)
+            time.sleep(0.1)
+            running = chartIsRunning(chartPath)
+    
+            i = i + 1
+            if i > 100:
+                running = False
+        
+        time.sleep(0.1)
+        log.infof("...the chart is done aborting, i = %d", i)
+        log.infof("...cancelling...")
+        system.sfc.cancelChart(topChartRunId)
+        log.infof("...the asynchronous thread is complete!")
+    
+    system.util.invokeAsynchronous(cancelWork)
+
 def checkForResponse(chartScope, stepScope, stepProperties):
     '''
     Common code for processing responses from client. Returns true if work was
