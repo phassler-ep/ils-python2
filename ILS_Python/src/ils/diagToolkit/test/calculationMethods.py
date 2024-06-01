@@ -324,11 +324,23 @@ def fd1_2_6a(applicationName, finalDiagnosisName, finalDiagnosisId, provider, da
     return True, "Hello world!  It's a beautiful day!", recommendations
 
 # A ramp recommendations
-def fd1_2_7(applicationName, finalDiagnosisName, finalDiagnosisId, provider, database):
-    print "In %s.fd1_2_7" % (__name__)
+def fd1_2_7a(applicationName, finalDiagnosisName, finalDiagnosisId, provider, database):
+    print "In %s.fd1_2_7a" % (__name__)
     recommendations = []
     recommendations.append({"QuantOutput": "TC100", "Value": 80.0, "RampTime": 0.5})
     return True, "Turn up the heat", recommendations
+
+def fd1_2_7b(applicationName, finalDiagnosisName, finalDiagnosisId, provider, database):
+    print "In %s.fd1_2_7b" % (__name__)
+    recommendations = []
+    recommendations.append({"QuantOutput": "TC100", "Value": 65.0})
+    return True, "Turn up the A/C", recommendations
+
+def fd1_2_7c(applicationName, finalDiagnosisName, finalDiagnosisId, provider, database):
+    print "In %s.fd1_2_7c" % (__name__)
+    recommendations = []
+    recommendations.append({"QuantOutput": "TC100_SP", "Value": 40.0})
+    return True, "Mow the lawn.", recommendations
 
 def fd2_1_1a(applicationName, finalDiagnosisName, finalDiagnosisId, provider, database):
     print "In %s.fd2_1_1a - returning recommendations for outputs and controllers" % (__name__)

@@ -9,6 +9,7 @@ Unless noted otherwise, all of these functions run from a client
 
 import system
 from ils.config.common import getScope
+from ils.common.error import catchError
 
 import com.ils.blt.common.ApplicationRequestHandler as ApplicationRequestHandler
 
@@ -25,9 +26,19 @@ TYPE_ID = "blt.diagram"
 WATERMARK_TEXT = "Wait For New Data"
 
     
-def sendSignal(diagramName):
+def sendSignal(diagramName, blockName, command, message):
     log.infof("In %s.sendSignal() with %s", __name__, diagramName)
     projectResourceId = getProjectResourceId(diagramName)
+    
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        handler.sendSignal(projectResourceId, blockName, command, message)
+    else:
+        handler = ApplicationRequestHandler()
+        handler.sendSignal(projectResourceId, blockName, command, message)
+    log.tracef("...signal has been sent!")
 
 def clearWatermark(diagramName):
     log.tracef("In %s.clearWatermark() with %s", __name__, diagramName)
@@ -89,6 +100,35 @@ def listBlocksGloballyUpstreamOf(diagramName, blockName):
     else:
         handler = ApplicationRequestHandler()
         blocks=handler.listBlocksGloballyUpstreamOf(projectResourceId, blockName)
+    log.tracef("...found %d blocks!", len(blocks))
+    return blocks
+
+def listBlocksGloballyDownstreamOf(diagramName, blockName):
+    log.infof("In %s.listBlocksGloballyUpstreamOf() with %s on %s", __name__, blockName, diagramName)
+    projectResourceId = getProjectResourceId(diagramName)
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        blocks=handler.listBlocksGloballyDownstreamOf(projectResourceId, blockName)
+    else:
+        handler = ApplicationRequestHandler()
+        blocks=handler.listBlocksGloballyDownstreamOf(projectResourceId, blockName)
+    log.tracef("...found %d blocks!", len(blocks))
+    return blocks
+
+
+def listBlocksOnDiagram(diagramName):
+    log.infof("In %s.listBlocksOnDiagram() on %s", __name__, diagramName)
+    projectResourceId = getProjectResourceId(diagramName)
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        blocks=handler.listBlocksInDiagram(projectResourceId)
+    else:
+        handler = ApplicationRequestHandler()
+        blocks=handler.listBlocksInDiagram(projectResourceId)
     log.tracef("...found %d blocks!", len(blocks))
     return blocks
 
@@ -157,18 +197,190 @@ def setWatermark(diagramName):
         handler.setWatermark(projectResourceId, WATERMARK_TEXT)
     log.tracef("...waterMark has been set!")
 
-def getDiagramForBlock(blockId):
-    log.tracef("In %s.getDiagramForBlock() with %s", __name__, blockId)
-    projectResourceId = getProjectResourceId(diagramName)
-    scope = getScope()
-    if scope == GATEWAY:
-        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
-        handler = ControllerRequestHandler.getInstance()
-        handler.setWatermark(projectResourceId, WATERMARK_TEXT)
-    else:    
-        handler = ApplicationRequestHandler()
-        handler.setWatermark(projectResourceId, WATERMARK_TEXT)
-    log.tracef("...waterMark has been set!")
+    
+'''
+Reset all of the applications for a unit - this is called for a grade change.  There is
+a less severe resetApplication in the setpointSpreadsheet module for resetting a diagram 
+after a download. 
+I'm not sure how generic this is, but it followed the pattern of RESET_FD-GDA.
+The idea here is to:
+    Fetch all of the diagnostic applications for a unit
+        Fetch all of the diagnostic diagrams for each application
+            Fetch of of the blocks on each diagram
+'''
+def resetApplicationsForUnit(unit, database):
+    log.info("Resetting applications for unit: %s" % (unit)) 
+
+    # Fetch all of the diagrams for all of the applications for a unit.
+    SQL = "select D.DiagramName "\
+        " from TkUnit U, DtApplication A, DtFamily F, DtDiagram D"\
+        " where U.UnitId = A.UnitId "\
+        " and A.ApplicationId = F.ApplicationId "\
+        " and F.FamilyId = D.FamilyId"\
+        " and U.UnitName = '%s'" % (unit)
+    pds = system.db.runQuery(SQL, database)
+    log.infof("Fetched %d diagrams", len(pds))
+    
+    ''' Find all of the blocks on all of the diagrams associated with the unit '''
+
+    blocks=[]
+    for record in pds:
+        diagramName = record['DiagramName']
+        log.infof("Fetching blocks for %s", diagramName)
+
+        tBlocks = listBlocksOnDiagram(diagramName)       
+        for block in tBlocks:
+            if block not in blocks:
+                blocks.append(block)
+
+    log.infof("...there are %d unique blocks to consider...", len(blocks))
+
+    # We now have a list of all blocks, now look through the list for SQC Diagnosis and Trend Diagnosis blocks and 
+    # collect the blocks downstream of them.
+    log.info("...resetting SQC diagnosis and trend diagnosis blocks")
+    downstreamBlocks=[]
+    for block in blocks:
+        blockName=block.getName()
+        blockClass=stripPrefix(block.getClassName())
+        diagramName=block.getAttributes().get("parent")  # The parent of a block is the diagram it is on
+        log.tracef("    Found a %s - %s ", blockName, blockClass)
+        
+        if blockClass in ["SQCDiagnosis", "TrendDiagnosis"]:
+            log.info("   ...resetting %s, a %s..." % (blockName, blockClass))
+
+            resetAndPropagate(block)
+            
+            # Collect all of the blocks upstream of this final diagnosis
+            log.trace("      ...collecting blocks downstream from it ...")
+            tBlocks = listBlocksGloballyDownstreamOf(diagramName, blockName)
+                
+            for tBlock in tBlocks:
+                if tBlock not in downstreamBlocks:
+                    downstreamBlocks.append(tBlock)
+                    
+        elif blockClass in ["SQC"]:
+            log.infof("   ...resetting %s, a %s on %s...", blockName, blockClass, diagramName)
+            resetAndPropagate(block)
+        
+        elif blockClass in ["Inhibitor"]:
+            log.info("   ...resetting %s, a %s on %s..." % (blockName, blockClass, diagramName))
+            sendSignal(diagramName, blockName, "inhibit", "Grade Change")
+
+    # Now reset Final diagnosis downstream from an SQC diagnosis or a trend diagnosis and collect all of the 
+    # blocks upstream of them.
+    log.infof("...resetting non-constant final diagnosis that are downstream of SQC diagnosis blocks (there are %d downstream blocks)...", len(downstreamBlocks))
+    upstreamBlocks=[]
+    for block in downstreamBlocks:
+        blockClass=stripPrefix(block.getClassName())
+        blockName=block.getName()
+        
+        if blockClass in ["FinalDiagnosis"]:
+            blockName=block.getName()
+            diagramName=block.getAttributes().get("parent")
+              
+            # We only want to reset FDs that are not a CONSTANT type of FD.  Constant FDs are typically
+            # plant status diagrams that update quickly in real time and do not make recommendations.
+            # (I'm not sure how a constant FD would ever get in this list because we started from a SQC diagnosis.) 
+
+            SQL = "Select constant from DtFinalDiagnosis FD, DtDiagram D "\
+            " where D.DiagramId = FD.DiagramId "\
+            " and D.DiagramName = '%s' "\
+            " and FD.FinalDiagnosisName = '%s'" % (diagramName, blockName)
+
+            constant = system.db.runScalarQuery(SQL, database)
+
+            if constant == 0:
+                log.infof("   ... resetting Final Diagnosis: %s on %s...", blockName, diagramName)
+                resetAndPropagate(block)
+                
+                # Collect all of the blocks upstream of this final diagnosis
+                log.tracef("   ... collecting blocks upstream from it ...")
+                try:
+                    tBlocks = listBlocksGloballyUpstreamOf(diagramName, blockName)
+                except:
+                    errorText = catchError("%s.resetApplication listing blocks upstream of %s" % (__name__, blockName))
+                    log.error(errorText)
+                    tBlocks = []
+                
+                for tBlock in tBlocks:
+                    if tBlock not in upstreamBlocks:
+                        upstreamBlocks.append(tBlock)
+            else:
+                log.info("   ... skipping a constant final diagnosis: %s..." % (blockName))
+
+    log.tracef("...collected %d blocks upstream of unit %s final diagnosis...", len(upstreamBlocks), unit)
+
+    # Remove latched blocks and blocks upstream of the latched blocks from our list of blocks. 
+    log.infof("There are %d upstream blocks...", len(upstreamBlocks))
+    upstreamBlocks = removeLatchedBlocks(upstreamBlocks)
+    log.infof("   ...there are %d upstream blocks after removing upstream blocks...", len(upstreamBlocks))
+    
+    '''
+    Now that we have the list of blocks upstream from all of the non-constant final diagnosis that are not upstream of a 
+    latch block the million dollar question is what do we need to do to them.  The difficult thing is to sort out things that
+    were required in the old platform due to some idiosyncrosy with GDA, since symbolic ai is fundamentally 
+    different in how data propagates, we may not need to do the same thing when the grade changes!  We do know that we
+    need to twiddle the truth pulse objects. 
+    '''    
+    
+    log.info("...touching TruthValuePulse blocks...")
+    for block in upstreamBlocks:
+        blockClass=stripPrefix(block.getClassName())
+        blockName=block.getName()
+        
+        log.trace("      looking at %s - %s" % (blockName, blockClass))
+
+        if blockClass in ["TruthValuePulse"]:
+            diagramName=block.getAttributes().get("parent")
+
+            log.info("   ...resetting a %s named: %s on diagram: %s..." % (blockClass, blockName, diagramName))
+            sendSignal(diagramName, blockName, "reset", "Grade Change")
+
+    return
+
+'''
+Reset a block, set the block state and propagate it's state.
+'''
+def resetAndPropagate(block):
+    blockName=block.getName()
+    blockAttributes = block.getAttributes()            
+    diagramName = blockAttributes.get("parent", None)
+
+    resetBlock(diagramName, blockName)
+    setBlockState(diagramName, blockName, "UNKNOWN")
+    propagateBlockState(diagramName, blockName)
+
+
+'''
+Remove latched blocks and blocks upstream of latched blocks from the list of blocks
+'''
+def removeLatchedBlocks(upstreamBlocks):
+    log.infof("   ...removing blocks upstream of latches...")
+    blocksUpstreamOfLatches=[]
+    for block in upstreamBlocks:
+        blockClass=stripPrefix(block.getClassName())
+        
+        if blockClass in ["LogicLatch"]:
+            blockName=block.getName()
+            log.infof("      Found a latch named %s...", blockName)
+            diagramName = block.getAttributes().get("parent")
+            blocks = listBlocksGloballyUpstreamOf(diagramName, blockName)
+            log.infof("      ...there are %d blocks upstream of it...", len(blocks))
+            for block in blocks:
+                if block not in blocksUpstreamOfLatches:
+                    log.tracef("         Removing an upstream %s named %s", blockClass, blockName)
+                    blocksUpstreamOfLatches.append(block)
+
+    log.infof("There are a total of %d blocks upstream of latches...", len(blocksUpstreamOfLatches))
+
+    # Remove the blocks upstream latches from the list of all upstream blocks
+    for block in blocksUpstreamOfLatches:
+        if block in upstreamBlocks:
+            upstreamBlocks.remove(block)
+    
+    return upstreamBlocks
+
+
     
     
 '''
@@ -181,3 +393,6 @@ def getProjectResourceId(diagramName):
     projectName = system.util.getProjectName()
     projectResourceId = ProjectResourceId(projectName, resourceType, diagramName)
     return projectResourceId
+
+def stripPrefix(className):
+    return className[className.rfind(".") + 1:]

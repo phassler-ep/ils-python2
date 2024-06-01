@@ -17,7 +17,7 @@ from ils.log import getLogger
 log = getLogger(__name__)
 
 def messageHandler(payload):
-    log.infof("In %s.messageHandler() with ", __name__, str(payload))
+    log.infof("In %s.messageHandler() with %s", __name__, str(payload))
     test = payload.get("test", None)
     
     if test == "clearWatermark":
@@ -55,6 +55,43 @@ def messageHandler(payload):
             print "Project: %s" % (project)
             
             print "-------"
+            
+    elif test == "listBlocksDownstreamOf":
+        diagramName = payload.get("diagramName", None)
+        blockName = payload.get("blockName", None)
+        from ils.blt.api import listBlocksGloballyDownstreamOf
+        downstreamBlocks = listBlocksGloballyDownstreamOf(diagramName, blockName)
+        log.infof("The downstream blocks are: %s", str(downstreamBlocks))
+        print "Downstream blocks: "
+        for block in downstreamBlocks:
+            parentDiagramName = ""
+            print "Block: ", block
+            print "Block name: ", block.getName()
+            print "Block class: ", block.getClassName()
+            blockAttributes = block.getAttributes()
+            print "Attributes: ", blockAttributes
+            print "Properties: ", block.getProperties()
+            
+            parentDiagramName = blockAttributes.get("parent", None)
+            print "Parent Diagram Name: %s" % (parentDiagramName)
+            
+            project = blockAttributes.get('project', None)
+            print "Project: %s" % (project)
+            
+            print "-------"
+            
+    elif test == "listBlocksOnDiagram":
+        diagramName = payload.get("diagramName", None)
+
+        from ils.blt.api import listBlocksOnDiagram
+        blocks = listBlocksOnDiagram(diagramName)
+        log.infof("The blocks are: %s", str(blocks))
+        print "Blocks: "
+        for block in blocks:
+            print "Block: ", block
+            print "Block name: ", block.getName()
+            print "Block class: ", block.getClassName()
+            print "-------"
         
     elif test == "propagateBlockState":
         diagramName = payload.get("diagramName", None)
@@ -86,6 +123,20 @@ def messageHandler(payload):
         diagramName = payload.get("diagramName", None)
         from ils.blt.api import setWatermark
         setWatermark(diagramName)
+        
+    elif test == "resetApplication":
+        unitName = payload.get("unitName", None)
+        database = payload.get("database", None)
+        from ils.blt.api import resetApplicationsForUnit
+        resetApplicationsForUnit(unitName, database)
+        
+    elif test == "sendSignal":
+        print "*** Testing sendSignal ***"
+        diagramName = payload.get("diagramName", None)
+        blockName = payload.get("blockName", None)
+        signal = payload.get("signal", None)
+        from ils.blt.api import sendSignal
+        sendSignal(diagramName, blockName, signal, "Test")
     
     else:
         log.errorf("Unexpected test: %s", test)
