@@ -73,7 +73,14 @@ def runTest(database, provider, table):
     
     
 def fd1_1_1(applicationName, finalDiagnosisName, finalDiagnosisId, provider, database):
+    print "==========================="
     print "In %s.fd1_1_1" % (__name__)
+    print "Application: ", applicationName
+    print "FD Name: ", finalDiagnosisName
+    print "FD id: ", finalDiagnosisId
+    print "Provider: ", provider
+    print "Database: ", database
+    
     explanation = "Close the valve because the flow is too great and needs to be minimized to reduce flooding in the control room."
     
     manualMove, manualMoveAllowed = fetchManualMoveInfoById(finalDiagnosisId, database)
