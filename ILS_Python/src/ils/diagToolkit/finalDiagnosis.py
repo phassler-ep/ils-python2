@@ -1525,7 +1525,7 @@ def updateQuantOutput(quantOutput, database='', provider=''):
         if rows > 0:
             log.tracef("   ...updated a quantOutputRamp record...")
         else:
-            rampTypeId = lookup("RampType", "Time")
+            rampTypeId = lookup("RampType", "Time", database)
             SQL = "insert into DtQuantOutputRamp (QuantOutputId, Ramp, RampTypeId) values (%d, %f, %d)" % (quantOutputId, ramp, rampTypeId)
             logSQL.tracef(SQL)
             system.db.runUpdateQuery(SQL, database)
