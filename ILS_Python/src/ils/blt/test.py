@@ -138,5 +138,14 @@ def messageHandler(payload):
         from ils.blt.api import sendSignal
         sendSignal(diagramName, blockName, signal, "Test")
     
+    elif test == "getLabValueName":
+        diagramName = payload.get("diagramName", None)
+        blockName = payload.get("blockName", None)
+        from ils.blt.api import getLabValueName
+        unitName, labValueName = getLabValueName(diagramName, blockName)
+        print "Found: "
+        print "              Unit: ", unitName
+        print "    Lab Value Name: ", labValueName
+    
     else:
         log.errorf("Unexpected test: %s", test)
