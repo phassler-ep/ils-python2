@@ -1,5 +1,6 @@
 #  Copyright 2014 ILS Automation
 #
+from ils.io.util import writeTag
 def getClassName():
     return "SubDiagnosis"
 
@@ -8,6 +9,7 @@ def getClassName():
 #
 from ils.block import basicblock
 from ils.log import getLogger
+import system
 
 class SubDiagnosis(basicblock.BasicBlock):
     def __init__(self):
@@ -45,15 +47,23 @@ class SubDiagnosis(basicblock.BasicBlock):
     # Called when a new value has arrived on one of our input ports
     # For now we record it to a tag and  pass it through to the output
     def acceptValue(self,port,value,quality,time):
+        block = self.handler.getBlock(self.project, self.resource, self.uuid)
+        blockName = block.getName()
         if not self.state == str(value):
-            print "Accepting a new value <%s> for an sub-diagnosis block..." % (str(value))
+            self.log.infof("Accepting a new value <%s> for an sub-diagnosis block(%s)...", str(value), blockName)
             self.state = str(value)
             # Write to the tag, if it exists
             prop = self.properties['TagPath']
             path = prop['binding']
-            #print "SubDiagnosis:",property
             if len(path)>0:
-                self.handler.updateTag(self.parentuuid,path,str(value),quality,time)
+                provider = self.handler.getDefaultTagProvider(self.project, self.resource)
+                path = path[path.index("]")+1:]
+                path = "[%s]%s" % (provider, path)
+                if system.tag.exists(path):
+                    self.log.infof("Writing <%s> to <%s>", str(value), path)
+                    writeTag(path, value)
+                else:
+                    self.log.errorf("ERROR: Tag <%s> does not exist for Subdiagnosis <%s>!", path, blockName)
             
         # Pass the input through to the output
         self.value = value
