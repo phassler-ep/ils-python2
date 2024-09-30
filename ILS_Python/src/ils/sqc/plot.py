@@ -37,6 +37,7 @@ def configureChart(rootContainer, db):
         clearChart(rootContainer)
         return
     
+    from ils.blt.api import getLabValueName
     unitName, labValueName = getLabValueName(diagramName, sqcDiagnosisName)
     if unitName == None or labValueName == None:
         system.gui.errorBox("Unable to get the lab value for the SQC Diagnosis named: %s on %s" % (str(sqcDiagnosisName), str(diagramName)))
@@ -338,54 +339,6 @@ def getSqcInfoFromDiagram(diagramName, sqcDiagnosisName):
             log.tracef(" SQC Dictionary: %s", str(sqcDictionary))
         
     return sqcInfo
-
-
-def getLabValueName(diagramName, blockName):
-    '''
-    It sounds easy but it takes a lot of work to get the name of the lab value tag for the SQC chart.
-    We start with the SQC diagnosis, because that is the entry point for SQC plotting.  The we go 
-    upstream to find a labdata entry block.  Then from that we need to extract the name of the tag
-    bound to the value tag path property.  We do some work to strip things off to end up with the 
-    lab data name.
-    '''
-    
-    unitName=None
-    labValueName=None
-    
-    log.infof("In %s.getLabValueName() - Getting Lab value name for block named: <%s> on diagram: <%s>", __name__, blockName, diagramName)
-
-    ''' Get all of the upstream blocks '''
-    from ils.blt.api import listBlocksGloballyUpstreamOf
-    blocks = listBlocksGloballyUpstreamOf(diagramName, blockName)
-    log.tracef("Found blocks: %s", str(blocks))
-
-    for block in blocks:
-        if block.getClassName() == "com.ils.block.LabData":
-            blockName=block.getName()
-            
-            log.tracef("...found the LabData block named: %s", blockName)
-
-            ''' 
-            Every block has a dictionary of attributes.  A Lab Data Entry block has two propeties from which we 
-            can get the name that we are after: currentValueSubscription and currentTimeSubscription.  I'll use the 
-            currentValueSubscription.  From it I can get the Unit Name and the Value Name just by parsing it.
-            '''
-            blockAttrs = block.getAttributes()
-            valueTagPath = blockAttrs.get("CurrentValueSubscription", None)
-
-            ''' Strip off the trailing /value  '''
-            if valueTagPath.endswith("/value"):
-                valueTagPath=valueTagPath[:len(valueTagPath) - 6]
-            else:
-                log.warn("Unexpected lab value tag path - expected path to end with /value")
-            
-            ''' Now strip off everything (provider and path from the left up to the last "/"  '''
-            valueTagPath=valueTagPath[valueTagPath.find("]")+1:]
-            unitName=valueTagPath[valueTagPath.find("/")+1:valueTagPath.rfind("/")]
-            labValueName=valueTagPath[valueTagPath.rfind("/")+1:]
-    
-    log.tracef("   Found unit: <%s> - lab value: <%s>", unitName, labValueName)
-    return unitName, labValueName
 
 
 def fetchChartData(unitName, labValueName):

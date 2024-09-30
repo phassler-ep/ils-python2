@@ -58,7 +58,7 @@ def populateRepeater(rootContainer):
     
     indexParameter = string.upper(readTag("Configuration/LabData/sqcPlotMenuIndexParameter").value)
     
-    from ils.sqc.plot import getLabValueName
+    from ils.blt.api import getLabValueName
     row = 0
     for record in pds:
         diagramName = record["DiagramName"]
