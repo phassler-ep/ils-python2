@@ -269,7 +269,7 @@ def fetchHistory(container):
             system.gui.warningBox("A source is not configured for this selector.")
             return
     
-    SQL = "Select InterfaceName, ItemId, UnitName from LtPHDValueView where ValueId = %i" % (valueId)
+    SQL = "Select InterfaceName, ItemId, UnitName, StringValue from LtPHDValueView where ValueId = %i" % (valueId)
     pds = system.db.runQuery(SQL, database=db)
     
     if len(pds) == 0:
@@ -281,6 +281,7 @@ def fetchHistory(container):
     hdaInterface=pds[0]["InterfaceName"]
     itemId=pds[0]["ItemId"]
     unitName=pds[0]["UnitName"]
+    stringValue=pds[0]["StringValue"]
     maxValues=0
     boundingValues=0
     
@@ -354,7 +355,7 @@ def fetchHistory(container):
                 
                 # Insert the value into the lab history table.
                 from ils.labData.scanner import insertHistoryValue
-                success,insertedRows = insertHistoryValue(valueName, valueId, rawValue, sampleTime, grade, log, db)    
+                success,insertedRows = insertHistoryValue(valueName, valueId, rawValue, sampleTime, grade, stringValue, log, db)    
                 if success:
                     rows = rows + insertedRows
         else:
