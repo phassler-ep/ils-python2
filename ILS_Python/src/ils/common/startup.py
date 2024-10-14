@@ -210,7 +210,7 @@ def createTags(tagProvider, log):
     
     data.append([path, "dbPruneDays", "Int8", "365"])
     data.append([path, "dbUpdateStrategy", "String", "implement"])
-    data.append([path, "historyTagProvider", "String", "XOMHistory"])
+    data.append([path, "historyTagProvider", "String", "ARTIE_HISTORY"])
     data.append([path, "ioMinimumDifference", "Float8", "0.00001"])
     data.append([path, "ioMinimumRelativeDifference", "Float8", "0.00001"])
     data.append([path, "memoryTagLatencySeconds", "Float4", "2.5"])
