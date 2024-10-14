@@ -594,8 +594,9 @@ def getDelaySeconds(delay, delayUnit):
     return delaySeconds
 
 def getHistoryProviderName(chartProperties):
-    #TODO Figure this out
-    return "XOMhistory"
+    tagProvider = getProviderName(chartProperties)
+    historyProvider = readTag("[%s]Configuration/Common/historyTagProvider" % (tagProvider)).value
+    return historyProvider
 
 def getIsolationMode(chartProperties):
     '''
