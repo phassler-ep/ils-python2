@@ -12,14 +12,16 @@ log = getLogger(__name__)
 
 def valueChanged(tagPath):
     import time
+    
+    # Find the root of the tag by stripping off the /value or /sampleTime   
+    tagRoot=tagPath.rstrip('/trigger') 
+        
     try:
         log.trace("Detected a value change in: %s" % (tagPath))
-        database = getDatabase()
-     
-        # Find the root of the tag by stripping off the /value or /sampleTime   
-        tagRoot=tagPath.rstrip('/trigger') 
+        
+        database = readTag(tagRoot + "/Parameters.database").value 
         enabled=readTag(tagRoot + '/processingEnabled').value
-    
+
         if enabled:
             # Because the value and the sampleTime tags both update nearly simultaneously, wait here 
             # to allow them to both complete and keep the data consistent
@@ -29,7 +31,8 @@ def valueChanged(tagPath):
         else:
             log.trace("Skipping the value change because processing is not enabled")
     except:
-        catchError("%s.valueChanged" % (__name__))
+        txt = catchError("%s.valueChanged" % (__name__))
+        log.error(txt)
         
     # Reset the trigger
     writeTag(tagRoot + "/trigger", False)
@@ -49,24 +52,19 @@ def configureSelector(unitName, selectorName, sourceName, tagProvider, database)
     log.trace("UDT Type: %s" % (UDTType))
 
     if UDTType == "Lab Data/Lab Selector Value":
-        badValueTag='{[.]../' + sourceName + '/badValue}'
-        rawValueTag='{[.]../' + sourceName + '/rawValue}'
-        sampleTimeTag='{[.]../' + sourceName + '/sampleTime}'
-        rawSampleTimeTag='{[.]../' + sourceName + '/rawSampleTime}'
-        valueTag='{[.]../' + sourceName + '/value}'
-        statusTag='{[.]../' + sourceName + '/status}'
+        badValueTag='[.]../' + sourceName + '/badValue'
+        rawValueTag='[.]../' + sourceName + '/rawValue'
+        sampleTimeTag='[.]../' + sourceName + '/sampleTime'
+        rawSampleTimeTag='[.]../' + sourceName + '/rawSampleTime'
+        valueTag='[.]../' + sourceName + '/value'
+        statusTag='[.]../' + sourceName + '/status'
     
-        parameters={
-                    'badValueTag':badValueTag, 
-                    'rawValueTag':rawValueTag, 
-                    'sampleTimeTag':sampleTimeTag,
-                    'rawSampleTimeTag':rawSampleTimeTag,
-                    'valueTag':valueTag,
-                    'statusTag':statusTag
-                    }
-    
-        log.trace("%s - %s" % (tagPath, str(parameters)))
-        system.tag.editTag(tagPath, parameters=parameters)
+        writeTag(tagPath + "/Parameters.badValueTag", badValueTag)
+        writeTag(tagPath + "/Parameters.rawValueTag", rawValueTag)
+        writeTag(tagPath + "/Parameters.sampleTimeTag", sampleTimeTag)
+        writeTag(tagPath + "/Parameters.rawSampleTimeTag", rawSampleTimeTag)
+        writeTag(tagPath + "/Parameters.valueTag", valueTag)
+        writeTag(tagPath + "/Parameters.statusTag", statusTag)
         
         # Update the LtSelector table to reflect the current active source
         valueId = system.db.runScalarQuery("select valueId from LtValue where ValueName = '%s'" % (selectorName), database)
@@ -74,48 +72,33 @@ def configureSelector(unitName, selectorName, sourceName, tagProvider, database)
         system.db.runUpdateQuery("update LtSelector set sourceValueId = %i where ValueId = %i" % (sourceValueId, valueId), database)
         
     elif UDTType == "Lab Data/Lab Selector Limit SQC":
-        lowerSQCLimitTag='{[.]../' + sourceName + '/lowerSQCLimit}'
-        lowerValidityLimitTag='{[.]../' + sourceName + '/lowerValidityLimit}'
-        standardDeviationTag='{[.]../' + sourceName + '/standardDeviation}'
-        targetTag='{[.]../' + sourceName + '/target}'
-        upperSQCLimitTag='{[.]../' + sourceName + '/upperSQCLimit}'
-        upperValidityLimitTag='{[.]../' + sourceName + '/upperValidityLimit}'
-    
-        parameters={
-                    'lowerSQCLimitTag':lowerSQCLimitTag, 
-                    'lowerValidityLimitTag':lowerValidityLimitTag, 
-                    'standardDeviationTag':standardDeviationTag,
-                    'targetTag':targetTag,
-                    'upperSQCLimitTag':upperSQCLimitTag,
-                    'upperValidityLimitTag':upperValidityLimitTag
-                    }
-    
-        log.trace("%s - %s" % (tagPath, str(parameters)))
-        system.tag.editTag(tagPath, parameters=parameters)
+        lowerSQCLimitTag='[.]../' + sourceName + '/lowerSQCLimit'
+        lowerValidityLimitTag='[.]../' + sourceName + '/lowerValidityLimit'
+        standardDeviationTag='[.]../' + sourceName + '/standardDeviation'
+        targetTag='[.]../' + sourceName + '/target'
+        upperSQCLimitTag='[.]../' + sourceName + '/upperSQCLimit'
+        upperValidityLimitTag='[.]../' + sourceName + '/upperValidityLimit'
+        
+        writeTag(tagPath + "/Parameters.lowerSQCLimitTag", lowerSQCLimitTag)
+        writeTag(tagPath + "/Parameters.lowerValidityLimitTag", lowerValidityLimitTag)
+        writeTag(tagPath + "/Parameters.standardDeviationTag", standardDeviationTag)
+        writeTag(tagPath + "/Parameters.targetTag", targetTag)
+        writeTag(tagPath + "/Parameters.upperSQCLimitTag", upperSQCLimitTag)
+        writeTag(tagPath + "/Parameters.upperValidityLimitTag", upperValidityLimitTag)
  
     elif UDTType == "Lab Data/Lab Selector Limit Validity":
-        lowerValidityLimitTag='{[.]../' + sourceName + '/lowerValidityLimit}'
-        upperValidityLimitTag='{[.]../' + sourceName + '/upperValidityLimit}'
-    
-        parameters={
-                    'lowerValidityLimitTag':lowerValidityLimitTag, 
-                    'upperValidityLimitTag':upperValidityLimitTag
-                    }
-    
-        log.trace("%s - %s" % (tagPath, str(parameters)))
-        system.tag.editTag(tagPath, parameters=parameters)
+        lowerValidityLimitTag='[.]../' + sourceName + '/lowerValidityLimit'
+        upperValidityLimitTag='[.]../' + sourceName + '/upperValidityLimit'
+        
+        writeTag(tagPath + "/Parameters.lowerValidityLimitTag", lowerValidityLimitTag)
+        writeTag(tagPath + "/Parameters.upperValidityLimitTag", upperValidityLimitTag)
         
     elif UDTType == "Lab Data/Lab Selector Limit Release":
-        lowerReleaseLimitTag='{[.]../' + sourceName + '/lowerReleaseLimit}'
-        upperReleaseLimitTag='{[.]../' + sourceName + '/upperReleaseLimit}'
-    
-        parameters={
-                    'lowerReleaseLimitTag':lowerReleaseLimitTag, 
-                    'upperReleaseLimitTag':upperReleaseLimitTag
-                    }
-    
-        log.trace("%s - %s" % (tagPath, str(parameters)))
-        system.tag.editTag(tagPath, parameters=parameters)
+        lowerReleaseLimitTag='[.]../' + sourceName + '/lowerReleaseLimit'
+        upperReleaseLimitTag='[.]../' + sourceName + '/upperReleaseLimit'
+        
+        writeTag(tagPath + "/Parameters.lowerReleaseLimitTag", lowerReleaseLimitTag)
+        writeTag(tagPath + "/Parameters.upperReleaseLimitTag", upperReleaseLimitTag)
     
     else:
         log.error("Unsupported UDT Type: %s" % (UDTType))     
