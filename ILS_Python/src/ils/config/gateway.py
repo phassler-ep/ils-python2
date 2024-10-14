@@ -5,6 +5,7 @@ Created on Dec 20, 2021
 '''
 
 import system, sys
+from ils.io.util import readTag
 from ils.common.error import catchError
 
 '''
@@ -240,4 +241,5 @@ def getTagProviders():
 
 
 def getHistoryProvider():
-    return 'XOMhistory'
+    historyProvider = readTag("Configuration/Common/historyTagProvider").value
+    return historyProvider
