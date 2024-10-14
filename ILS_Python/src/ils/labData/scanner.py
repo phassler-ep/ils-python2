@@ -870,14 +870,14 @@ def storeSelector(tagRoot, database):
     # Fetch the value id using the name
     SQL = "select ValueId, StringValue from LtValue where ValueName = '%s'" % (valueName)
     pds=system.db.runQuery(SQL, database)
-    if len(pds == 0):
+    if len(pds) == 0:
         selectorLog.error("Error storing lab value for selector <%s> due to unable to find name in LtValue" % (valueName))
         return
     
     record = pds[0]
-    valueId = record[""]
+    valueId = record["ValueId"]
     stringValue = record["StringValue"]
-     
+
     storeValue(valueId, valueName, value, sampleTime, unitName, stringValue, selectorLog, tagProvider, database)
 
     
