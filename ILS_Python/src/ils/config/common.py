@@ -47,8 +47,10 @@ def getUserLibDir(projectName):
     
 
 def getHistoryProvider():
-    return 'XOMhistory'
-
+    ''' I can't import ils.io.uti.readTag here because of a circular import '''
+    qvs = system.tag.readBlocking(["Configuration/Common/historyTagProvider"])
+    historyProvider = qvs[0].value
+    return historyProvider
 
 
 '''
