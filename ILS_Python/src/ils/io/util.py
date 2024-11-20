@@ -503,7 +503,7 @@ def getProviderFromTagPath(tagPath):
     return provider
 
 
-def getProviderAndDatabaseFromTagPath(tagPath):
+def getProviderAndDatabaseFromTagPath(tagPath, projectName):
     '''
     This parses a full tagpath, which includes the provider at the beginning in square brackets, and returns the 
     provider without the brackets.  If a tag provider is not included in the tag path then the production tag provider is returned.
@@ -511,8 +511,6 @@ def getProviderAndDatabaseFromTagPath(tagPath):
     tagProvider = getProviderFromTagPath(tagPath)
     productionTagProvider = getTagProvider()
     
-    # TODO resolve hardcode
-    projectName = "XOM_Dev"
     if tagProvider == productionTagProvider:
         db = getDatabase(projectName)
     else:

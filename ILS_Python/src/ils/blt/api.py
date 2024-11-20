@@ -26,19 +26,6 @@ TYPE_ID = "blt.diagram"
 WATERMARK_TEXT = "Wait For New Data"
 
     
-def sendSignal(diagramName, blockName, command, message):
-    log.infof("In %s.sendSignal() with %s", __name__, diagramName)
-    projectResourceId = getProjectResourceId(diagramName)
-    
-    scope = getScope()
-    if scope == GATEWAY:
-        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
-        handler = ControllerRequestHandler.getInstance()
-        handler.sendSignal(projectResourceId, blockName, command, message)
-    else:
-        handler = ApplicationRequestHandler()
-        handler.sendSignal(projectResourceId, blockName, command, message)
-    log.tracef("...signal has been sent!")
 
 def clearWatermark(diagramName):
     log.tracef("In %s.clearWatermark() with %s", __name__, diagramName)
@@ -89,6 +76,87 @@ def fetchSQCRootCause(diagramName, finalDiagnosisName):
 
     return sqcRootCauses
 
+def getBlockState(diagramName, blockName):
+    log.infof("In %s.getBlockState() with block: %s, diagram: %s", __name__, blockName, diagramName)
+    projectResourceId = getProjectResourceId(diagramName)
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        blockState = handler.getBlockState(projectResourceId, blockName)
+    else:
+        handler = ApplicationRequestHandler()
+        blockState = handler.getBlockState(projectResourceId, blockName)
+    log.infof("...the block state is:%s", str(blockState))
+    return blockState
+
+def getBlockProperty(diagramName, blockName, propertyName):
+    '''
+    There are two APIs in the ControllerRequestHandler class: setBlockProperty and setBlockPropertyValue.
+    The former, setBlockProperty(), does not take a value, so what in the heck is it setting???  If it doesn't take 
+    a value argument then I don't have any idea what the intent is.  So I decided that the Python API is called 
+    setBlockProperty() calls ControllerRequestHandler.setBlockPropertyValue().
+    '''
+    log.infof("In %s.setBlockProperty() with Diagram: %s, Block: %s, Property: %s", __name__, diagramName, blockName, propertyName)
+    projectResourceId = getProjectResourceId(diagramName)
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        propertyValue = handler.getBlockProperty(projectResourceId, blockName, propertyName)
+    else:
+        handler = ApplicationRequestHandler()
+        propertyValue = handler.getBlockProperty(projectResourceId, blockName, propertyName)
+        
+    return propertyValue
+
+def getLabValueName(diagramName, blockName):
+    '''
+    It sounds easy but it takes a lot of work to get the name of the lab value tag for the SQC chart.
+    We start with the SQC diagnosis, because that is the entry point for SQC plotting.  The we go 
+    upstream to find a labdata entry block.  Then from that we need to extract the name of the tag
+    bound to the value tag path property.  We do some work to strip things off to end up with the 
+    lab data name.
+    '''
+    
+    unitName=None
+    labValueName=None
+    
+    log.infof("In %s.getLabValueName() - Getting Lab value name for block named: <%s> on diagram: <%s>", __name__, blockName, diagramName)
+
+    ''' Get all of the upstream blocks '''
+    blocks = listBlocksGloballyUpstreamOf(diagramName, blockName)
+    log.tracef("Found blocks: %s", str(blocks))
+
+    for block in blocks:
+        if block.getClassName() == "com.ils.block.LabData":
+            blockName=block.getName()
+            
+            log.tracef("...found the LabData block named: %s", blockName)
+
+            ''' 
+            Every block has a dictionary of attributes.  A Lab Data Entry block has two propeties from which we 
+            can get the name that we are after: currentValueSubscription and currentTimeSubscription.  I'll use the 
+            currentValueSubscription.  From it I can get the Unit Name and the Value Name just by parsing it.
+            '''
+            blockAttrs = block.getAttributes()
+            print "Block Attributes: ", blockAttrs
+            valueTagPath = blockAttrs.get("CurrentValueSubscription", None)
+
+            ''' Strip off the trailing /value  '''
+            if valueTagPath.endswith("/value"):
+                valueTagPath=valueTagPath[:len(valueTagPath) - 6]
+            else:
+                log.warn("Unexpected lab value tag path - expected path to end with /value")
+            
+            ''' Now strip off everything (provider and path from the left up to the last "/"  '''
+            valueTagPath=valueTagPath[valueTagPath.find("]")+1:]
+            unitName=valueTagPath[valueTagPath.find("/")+1:valueTagPath.rfind("/")]
+            labValueName=valueTagPath[valueTagPath.rfind("/")+1:]
+    
+    log.tracef("   Found unit: <%s> - lab value: <%s>", unitName, labValueName)
+    return unitName, labValueName
+
 def listBlocksGloballyUpstreamOf(diagramName, blockName):
     log.infof("In %s.listBlocksGloballyUpstreamOf() with %s on %s", __name__, blockName, diagramName)
     projectResourceId = getProjectResourceId(diagramName)
@@ -117,7 +185,6 @@ def listBlocksGloballyDownstreamOf(diagramName, blockName):
     log.tracef("...found %d blocks!", len(blocks))
     return blocks
 
-
 def listBlocksOnDiagram(diagramName):
     log.infof("In %s.listBlocksOnDiagram() on %s", __name__, diagramName)
     projectResourceId = getProjectResourceId(diagramName)
@@ -144,71 +211,19 @@ def propagateBlockState(diagramName, blockName):
         handler = ApplicationRequestHandler()
         handler.propagateBlockState(projectResourceId, blockName)
 
-def resetBlock(diagramName, blockName):
-    log.infof("In %s.resetBlock() with %s on %s", __name__, blockName, diagramName)
-    projectResourceId = getProjectResourceId(diagramName)
-    
-    scope = getScope()
-    if scope == GATEWAY:
-        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
-        handler = ControllerRequestHandler.getInstance()
-        handler.resetBlock(projectResourceId, blockName)
-    else:
-        handler = ApplicationRequestHandler()
-        handler.resetBlock(projectResourceId, blockName)
-    log.tracef("...block has been reset!")
-    
-def getBlockState(diagramName, blockName):
-    log.infof("In %s.getBlockState() with block: %s, diagram: %s", __name__, blockName, diagramName)
-    projectResourceId = getProjectResourceId(diagramName)
-    scope = getScope()
-    if scope == GATEWAY:
-        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
-        handler = ControllerRequestHandler.getInstance()
-        blockState = handler.getBlockState(projectResourceId, blockName)
-    else:
-        handler = ApplicationRequestHandler()
-        blockState = handler.getBlockState(projectResourceId, blockName)
-    log.infof("...the block state is:%s", str(blockState))
-    return blockState
-    
-def setBlockState(diagramName, blockName, blockState):
-    log.infof("In %s.setBlockState() with block: %s, diagram: %s, state: %s", __name__, blockName, diagramName, blockState)
-    projectResourceId = getProjectResourceId(diagramName)
-    scope = getScope()
-    if scope == GATEWAY:
-        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
-        handler = ControllerRequestHandler.getInstance()
-        handler.setBlockState(projectResourceId, blockName, blockState)
-    else:
-        handler = ApplicationRequestHandler()
-        handler.setBlockState(projectResourceId, blockName, blockState)
 
-def setWatermark(diagramName):
-    log.tracef("In %s.setWatermark() with %s", __name__, diagramName)
-    projectResourceId = getProjectResourceId(diagramName)
-    scope = getScope()
-    if scope == GATEWAY:
-        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
-        handler = ControllerRequestHandler.getInstance()
-        handler.setWatermark(projectResourceId, WATERMARK_TEXT)
-    else:    
-        handler = ApplicationRequestHandler()
-        handler.setWatermark(projectResourceId, WATERMARK_TEXT)
-    log.tracef("...waterMark has been set!")
-
-    
-'''
-Reset all of the applications for a unit - this is called for a grade change.  There is
-a less severe resetApplication in the setpointSpreadsheet module for resetting a diagram 
-after a download. 
-I'm not sure how generic this is, but it followed the pattern of RESET_FD-GDA.
-The idea here is to:
-    Fetch all of the diagnostic applications for a unit
-        Fetch all of the diagnostic diagrams for each application
-            Fetch of of the blocks on each diagram
-'''
 def resetApplicationsForUnit(unit, database):
+    '''
+    Reset all of the applications for a unit - this is called for a grade change.  There is
+    a less severe resetApplication in the setpointSpreadsheet module for resetting a diagram 
+    after a download. 
+    I'm not sure how generic this is, but it followed the pattern of RESET_FD-GDA.
+    The idea here is to:
+        Fetch all of the diagnostic applications for a unit
+            Fetch all of the diagnostic diagrams for each application
+                Fetch of of the blocks on each diagram
+    '''
+    
     log.info("Resetting applications for unit: %s" % (unit)) 
 
     # Fetch all of the diagrams for all of the applications for a unit.
@@ -338,10 +353,11 @@ def resetApplicationsForUnit(unit, database):
 
     return
 
-'''
-Reset a block, set the block state and propagate it's state.
-'''
 def resetAndPropagate(block):
+    '''
+    Reset a block, set the block state and propagate it's state.
+    '''
+    
     blockName=block.getName()
     blockAttributes = block.getAttributes()            
     diagramName = blockAttributes.get("parent", None)
@@ -350,11 +366,25 @@ def resetAndPropagate(block):
     setBlockState(diagramName, blockName, "UNKNOWN")
     propagateBlockState(diagramName, blockName)
 
+def resetBlock(diagramName, blockName):
+    log.infof("In %s.resetBlock() with %s on %s", __name__, blockName, diagramName)
+    projectResourceId = getProjectResourceId(diagramName)
+    
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        handler.resetBlock(projectResourceId, blockName)
+    else:
+        handler = ApplicationRequestHandler()
+        handler.resetBlock(projectResourceId, blockName)
+    log.tracef("...block has been reset!")
 
-'''
-Remove latched blocks and blocks upstream of latched blocks from the list of blocks
-'''
 def removeLatchedBlocks(upstreamBlocks):
+    '''
+    Remove latched blocks and blocks upstream of latched blocks from the list of blocks
+    '''
+    
     log.infof("   ...removing blocks upstream of latches...")
     blocksUpstreamOfLatches=[]
     for block in upstreamBlocks:
@@ -380,51 +410,68 @@ def removeLatchedBlocks(upstreamBlocks):
     
     return upstreamBlocks
 
-'''
-It sounds easy but it takes a lot of work to get the name of the lab value tag for the SQC chart.
-We start with the SQC diagnosis, because that is the entry point for SQC plotting.  The we go 
-upstream to find a labdata entry block.  Then from that we need to extract the name of the tag
-bound to the value tag path property.  We do some work to strip things off to end up with the 
-lab data name.
-'''
-def getLabValueName(diagramName, blockName):
-    unitName=None
-    labValueName=None
+
+
+
+
+def sendSignal(diagramName, blockName, command, message):
+    log.infof("In %s.sendSignal() with %s", __name__, diagramName)
+    projectResourceId = getProjectResourceId(diagramName)
     
-    log.infof("In %s.getLabValueName() - Getting Lab value name for block named: <%s> on diagram: <%s>", __name__, blockName, diagramName)
-
-    ''' Get all of the upstream blocks '''
-    blocks = listBlocksGloballyUpstreamOf(diagramName, blockName)
-    log.tracef("Found blocks: %s", str(blocks))
-
-    for block in blocks:
-        if block.getClassName() == "com.ils.block.LabData":
-            blockName=block.getName()
-            
-            log.tracef("...found the LabData block named: %s", blockName)
-
-            ''' 
-            Every block has a dictionary of attributes.  A Lab Data Entry block has two propeties from which we 
-            can get the name that we are after: currentValueSubscription and currentTimeSubscription.  I'll use the 
-            currentValueSubscription.  From it I can get the Unit Name and the Value Name just by parsing it.
-            '''
-            blockAttrs = block.getAttributes()
-            print "Block Attributes: ", blockAttrs
-            valueTagPath = blockAttrs.get("CurrentValueSubscription", None)
-
-            ''' Strip off the trailing /value  '''
-            if valueTagPath.endswith("/value"):
-                valueTagPath=valueTagPath[:len(valueTagPath) - 6]
-            else:
-                log.warn("Unexpected lab value tag path - expected path to end with /value")
-            
-            ''' Now strip off everything (provider and path from the left up to the last "/"  '''
-            valueTagPath=valueTagPath[valueTagPath.find("]")+1:]
-            unitName=valueTagPath[valueTagPath.find("/")+1:valueTagPath.rfind("/")]
-            labValueName=valueTagPath[valueTagPath.rfind("/")+1:]
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        handler.sendSignal(projectResourceId, blockName, command, message)
+    else:
+        handler = ApplicationRequestHandler()
+        handler.sendSignal(projectResourceId, blockName, command, message)
+    log.tracef("...signal has been sent!")
     
-    log.tracef("   Found unit: <%s> - lab value: <%s>", unitName, labValueName)
-    return unitName, labValueName
+
+    
+def setBlockState(diagramName, blockName, blockState):
+    log.infof("In %s.setBlockState() with block: %s, diagram: %s, state: %s", __name__, blockName, diagramName, blockState)
+    projectResourceId = getProjectResourceId(diagramName)
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        handler.setBlockState(projectResourceId, blockName, blockState)
+    else:
+        handler = ApplicationRequestHandler()
+        handler.setBlockState(projectResourceId, blockName, blockState)
+        
+def setBlockProperty(diagramName, blockName, propertyName, propertyValue):
+    '''
+    There are two APIs in the ControllerRequestHandler class: setBlockProperty and setBlockPropertyValue.
+    The former, setBlockProperty(), does not take a value, so what in the heck is it setting???  If it doesn't take 
+    a value argument then I don't have any idea what the intent is.  So I decided that the Python API is called 
+    setBlockProperty() calls ControllerRequestHandler.setBlockPropertyValue().
+    '''
+    log.infof("In %s.setBlockProperty() with Diagram: %s, Block: %s, Property: %s, Value: %s", __name__, diagramName, blockName, propertyName, str(propertyValue))
+    projectResourceId = getProjectResourceId(diagramName)
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        handler.setBlockPropertyValue(projectResourceId, blockName, propertyName, str(propertyValue))
+    else:
+        handler = ApplicationRequestHandler()
+        handler.setBlockPropertyValue(projectResourceId, blockName, propertyName, str(propertyValue))
+
+def setWatermark(diagramName):
+    log.tracef("In %s.setWatermark() with %s", __name__, diagramName)
+    projectResourceId = getProjectResourceId(diagramName)
+    scope = getScope()
+    if scope == GATEWAY:
+        import com.ils.blt.gateway.ControllerRequestHandler as ControllerRequestHandler
+        handler = ControllerRequestHandler.getInstance()
+        handler.setWatermark(projectResourceId, WATERMARK_TEXT)
+    else:    
+        handler = ApplicationRequestHandler()
+        handler.setWatermark(projectResourceId, WATERMARK_TEXT)
+    log.tracef("...waterMark has been set!")
     
 '''
 Helper functions
