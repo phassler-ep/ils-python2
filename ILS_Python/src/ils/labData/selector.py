@@ -49,7 +49,7 @@ def configureSelector(unitName, selectorName, sourceName, tagProvider, database)
 
     # Determine the type of the UDT   
     UDTType = system.tag.getAttribute(tagPath, "UDTParentType")
-    log.trace("UDT Type: %s" % (UDTType))
+    log.infof("UDT Type: %s", str(UDTType))
 
     if UDTType == "Lab Data/Lab Selector Value":
         badValueTag='[.]../' + sourceName + '/badValue'

@@ -106,10 +106,16 @@ def fetchLimits(tagProvider, database):
         limitSource=record["LimitSource"]
         
         log.tracef("Getting SQC limits from %s", limitSource)
+        log.tracef("Record: %s", str(record))
+        log.tracef("Old Limit: %s", str(oldLimit))
         if limitSource=="DCS":
             upperSQCLimit, lowerSQCLimit=readSQCLimitsFromDCS(record)
             
-            if oldLimit == None or oldLimit["UpperSQCLimit"] != upperSQCLimit or oldLimit["LowerSQCLimit"] != lowerSQCLimit:
+            if oldLimit != None:
+                sqcLimit = oldLimit["SQC"]
+                log.tracef("Old SQC limit: %s", str(sqcLimit))
+            
+            if oldLimit == None or sqcLimit["UpperSQCLimit"] != upperSQCLimit or sqcLimit["LowerSQCLimit"] != lowerSQCLimit:
                 log.trace("A DCS SQC limit has changed - recalculate the target & standard deviation")
                 target, standardDeviation, lowerValidityLimit, upperValidityLimit = updateLabLimits(record["ValueName"], record["UnitName"], "SQC", record["LimitId"], upperSQCLimit, lowerSQCLimit, tagProvider, database)
             else:
@@ -344,6 +350,7 @@ def fetchLimits(tagProvider, database):
             limits[valueId]=d
 
     log.trace("The new Limit dictionary is: %s" % (str(limits)))
+    log.trace("Done fetching new Limits!")
     return limits
 
 #

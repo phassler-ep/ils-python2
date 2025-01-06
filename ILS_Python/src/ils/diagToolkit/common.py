@@ -356,7 +356,7 @@ def fetchDiagrams(db):
 
 # Look up the final diagnosis id given the application, family, and final Diagnosis names
 def fetchDiagramForFinalDiagnosis(application, family, finalDiagnosis, database=""):
-    log.tracef("In %s.fetchFinalDiagnosis()...", __name__)
+    log.tracef("In %s.fetchDiagramForFinalDiagnosis()...", __name__)
     SQL = "select D.DiagramName "\
         " from TkUnit U, DtFinalDiagnosis FD, DtDiagram D, DtFamily F, DtApplication A"\
         " where U.UnitId = A.UnitId "\
@@ -366,6 +366,22 @@ def fetchDiagramForFinalDiagnosis(application, family, finalDiagnosis, database=
         " and A.ApplicationName = '%s'" \
         " and F.FamilyName = '%s'" \
         " and FD.FinalDiagnosisName = '%s'" % (application, family, finalDiagnosis)
+    log.tracef("%s.fetchFinalDiagnosis(): %s", __name__, SQL)
+    try:
+        diagramName = system.db.runScalarQuery(SQL, database)
+    except:
+        log.errorf("fetchDiagramForFinalDiagnosis: SQL error in %s for (%s)",database,SQL)
+        diagramName = None
+    
+    return diagramName
+
+# Look up the diagram name given the final diagnosis id, which is unique
+def fetchDiagramNameForFinalDiagnosisId(finalDiagnosisId, database=""):
+    log.tracef("In %s.fetchDiagramNameForFinalDiagnosisId()...", __name__)
+    SQL = "select D.DiagramName "\
+        " from DtFinalDiagnosis FD, DtDiagram D "\
+        " where FD.DiagramId = D.DiagramId "\
+        " and FD.FinalDiagnosisId = %d" % (finalDiagnosisId)
     log.tracef("%s.fetchFinalDiagnosis(): %s", __name__, SQL)
     try:
         diagramName = system.db.runScalarQuery(SQL, database)
