@@ -94,6 +94,12 @@ def secondsBetween(date1, date2):
 def setTime(theDate, hour, minute, second):
     return 45
 
+def timeBetween(aDate, startDate, endDate):
+    return False
+
+def toMillis(theDate):
+    return 1000
+
 def weeksBetween(date1, date2):
     return 0.0
 

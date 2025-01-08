@@ -18,3 +18,6 @@ def centerWindow(window):
 
 def closeParentWindow(event):
     return "True"
+
+def swapTo(event):
+    return "True"

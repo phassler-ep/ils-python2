@@ -3,57 +3,60 @@ Created on Jul 9, 2014
 
 @author: chuckc
 '''
-def addTag(parentPath, name, tagType, dataType, attributes, parameters, overrides):
+
+
+def browse(path, udtParentType):
     return []
 
-def browseConfiguration(path, udtParentType):
+def browseHistorical(path, udtParentType):
     return []
 
-def browseTags(path, udtParentType):
+def configure(path, sort):
     return []
 
-def browseTagsSimple(path, sort):
+def copy(path, sort):
     return []
 
-def editTag(tagPath, attributes, parameters):
+def deleteTags(tagPath, attributes, parameters):
     return True
 
 def exists(tagPath):
     return True
 
-def getAttribute(tagPath, attr):
+def exportTags(tagPath, attr):
     return ""
 
 def getConfiguration(fullTagPath, recursive):
     return ""
 
-def getTagValue(tagPath):
+def importTags(tagPath):
     return ""
 
-def queryTagCalculations():
-    ds=1
-    return ds
+def move(tagPath):
+    return ""
 
-def queryTagHistory():
-    ds=1
-    return ds
+def query(tagPath):
+    return ""
 
-def read(tagPath):
+def queryTagCalculations(tagPath):
+    return ""
+
+def queryTagHistory(tagPath):
+    return ""
+
+def readAsync(tagPaths, callback):
     return 0.0
 
-def readBlocking( tagPaths ):
+def readBlocking(tagPaths, timeout):
     return 0.0
 
-def readAll(paths):
-    return []
-
-def removeTag(path):
+def rename(tag, newName, collisionPolicy):
     pass
 
-def removeTags(paths):
-    return []
+def requestGroupExecution(provider, tagGroup):
+    pass
 
-def write(tagPath,command):
+def writeAsync(paths, values):
     pass
 
 def writeBlocking(tagPath, value, timeout=45000):
