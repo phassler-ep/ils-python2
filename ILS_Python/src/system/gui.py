@@ -33,8 +33,8 @@ def getWindow(name):
 def inputBox(txt):
     return "txt"
 
-def messageBox(a):
-    return "True"
+def messageBox(message, title):
+    pass
 
 def reshapeComponent(component, x, y, width, height):
     return "Nothing"
